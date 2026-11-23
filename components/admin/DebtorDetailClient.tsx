@@ -30,6 +30,8 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import DebtorDialog from './DebtorDialog';
 import DayEditDialog from '@/components/ledger/DayEditDialog';
 import DayFolderList from '@/components/ledger/DayFolderList';
+import DueDateChip from '@/components/ledger/DueDateChip';
+import DueDateDialog from '@/components/ledger/DueDateDialog';
 import EntryDialog from '@/components/ledger/EntryDialog';
 import ConfirmationsPanel from './ConfirmationsPanel';
 import MoneyText from '@/components/ledger/MoneyText';
@@ -114,6 +116,7 @@ export default function DebtorDetailClient({ initial }: Props) {
   });
   const [settleOpen, setSettleOpen] = useState(false);
   const [debtorDialogOpen, setDebtorDialogOpen] = useState(false);
+  const [dueDialogOpen, setDueDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<EntryJson | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -422,6 +425,7 @@ export default function DebtorDetailClient({ initial }: Props) {
                     <Chip size="small" variant="outlined" label="Chưa chốt lần nào" />
                   )}
                   <Chip size="small" variant="outlined" label={`Đã trả ${formatVnd(totals.settled)}₫`} />
+                  <DueDateChip dueDate={debtor.dueDate} today={today} onClick={() => setDueDialogOpen(true)} />
                 </Stack>
               </Box>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: { xs: '100%', sm: 'auto' } }}>
@@ -631,6 +635,19 @@ export default function DebtorDetailClient({ initial }: Props) {
           )}
         </Paper>
       </Stack>
+
+      <DueDateDialog
+        open={dueDialogOpen}
+        onClose={() => setDueDialogOpen(false)}
+        debtorId={debtor.id}
+        debtorName={debtor.name}
+        dueDate={debtor.dueDate}
+        unsettled={totals.unsettled}
+        onSaved={(message) => {
+          notify(message);
+          reload();
+        }}
+      />
 
       <EntryDialog
         open={entryDialog.open}

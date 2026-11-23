@@ -26,10 +26,12 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DebtorDialog from './DebtorDialog';
+import DueDateChip from '@/components/ledger/DueDateChip';
+import DueDateDialog from '@/components/ledger/DueDateDialog';
 import MoneyText from '@/components/ledger/MoneyText';
 import { softIconButtonSx, softPaperSx } from '@/components/ui/softBlock';
 import { apiFetch } from '@/lib/client-api';
-import { formatDateVn } from '@/lib/format';
+import { formatDateVn, todayVn } from '@/lib/format';
 import type { DebtorSummary } from '@/lib/types';
 
 type Props = { initial: DebtorSummary[] };
@@ -49,6 +51,7 @@ export default function DebtorsClient({ initial }: Props) {
   const [includeArchived, setIncludeArchived] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState<{ open: boolean; debtor: DebtorSummary | null }>({ open: false, debtor: null });
+  const [dueTarget, setDueTarget] = useState<DebtorSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DebtorSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [snack, setSnack] = useState<Snack>({ open: false, message: '', severity: 'success' });
@@ -188,6 +191,9 @@ export default function DebtorsClient({ initial }: Props) {
                         <Typography variant="caption" color="text.secondary" display="block">
                           {debtor.phone || 'Không có SĐT'}
                         </Typography>
+                        <Box sx={{ mt: 0.75, mb: 0.25 }}>
+                          <DueDateChip dueDate={debtor.dueDate} today={todayVn()} onClick={() => setDueTarget(debtor)} />
+                        </Box>
                         <Typography variant="caption" color="text.secondary" display="block">
                           {debtor.lastSettledAt
                             ? `Đã chốt đến ${formatDateVn(debtor.lastSettledAt)}`
@@ -254,6 +260,19 @@ export default function DebtorsClient({ initial }: Props) {
       >
         <AddIcon />
       </Fab>
+
+      <DueDateDialog
+        open={Boolean(dueTarget)}
+        onClose={() => setDueTarget(null)}
+        debtorId={dueTarget?.id ?? ''}
+        debtorName={dueTarget?.name ?? ''}
+        dueDate={dueTarget?.dueDate ?? null}
+        unsettled={dueTarget?.unsettled ?? 0}
+        onSaved={(message) => {
+          notify(message);
+          void load(includeArchived);
+        }}
+      />
 
       <DebtorDialog
         open={dialog.open}

@@ -12,6 +12,8 @@ export type DebtorSummary = {
   active: boolean;
   createdAt: string;
   archivedAt: string | null;
+  /** Ngày hẹn trả phần nợ chưa trả (tổng cả sổ); `null` = chưa hẹn. */
+  dueDate: string | null;
   unsettled: number;
   settled: number;
   lastSettledAt: string | null;
