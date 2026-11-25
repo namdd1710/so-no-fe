@@ -16,7 +16,6 @@ import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import AmountField from '@/components/ledger/AmountField';
 import { softPaperSx } from '@/components/ui/softBlock';
@@ -27,7 +26,6 @@ import type { CategoryJson } from '@/lib/types';
 type Snack = { open: boolean; message: string; severity: 'success' | 'error' | 'info' };
 
 export default function CategoriesClient() {
-  const router = useRouter();
   // Danh mục tải từ trình duyệt (DevTools thấy `GET /api/categories`).
   const [items, setItems] = useState<CategoryJson[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,7 +48,10 @@ export default function CategoriesClient() {
       if (!alive) return;
       setLoading(false);
       if (!result.ok) {
-        if (result.status === 401) return router.replace('/admin/login');
+        if (result.status === 401) {
+          window.location.replace('/admin/login');
+          return;
+        }
         notify(result.message ?? 'Không tải được danh mục', 'error');
         return;
       }
@@ -59,7 +60,7 @@ export default function CategoriesClient() {
     return () => {
       alive = false;
     };
-  }, [router]);
+  }, []);
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();

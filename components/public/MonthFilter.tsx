@@ -2,15 +2,14 @@
 
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
-import { useRouter } from 'next/navigation';
 import { MonthField } from '@/components/ui/DateField';
 import { filledFilterFieldSx } from '@/components/ui/softBlock';
 
 export default function MonthFilter({ value, basePath }: { value: string; basePath: string }) {
-  const router = useRouter();
-
+  // Đổi tháng bằng điều hướng cả trang để không phát sinh request RSC; sổ vẫn tải lại
+  // qua `/api/public/...` ngay sau đó.
   function go(next: string) {
-    router.push(next ? `${basePath}?month=${next}` : basePath);
+    window.location.assign(next ? `${basePath}?month=${next}` : basePath);
   }
 
   return (

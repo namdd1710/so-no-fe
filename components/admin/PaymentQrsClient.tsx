@@ -14,7 +14,6 @@ import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { softPaperSx } from '@/components/ui/softBlock';
 import { apiFetch } from '@/lib/client-api';
@@ -26,7 +25,6 @@ type Snack = { open: boolean; message: string; severity: 'success' | 'error' | '
 const MAX_BASE64 = 1_600_000;
 
 export default function PaymentQrsClient() {
-  const router = useRouter();
   // Ảnh QR tải từ trình duyệt (DevTools thấy `GET /api/payment-qrs`).
   const [items, setItems] = useState<PaymentQrJson[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +50,10 @@ export default function PaymentQrsClient() {
       if (!alive) return;
       setLoading(false);
       if (!result.ok) {
-        if (result.status === 401) return router.replace('/admin/login');
+        if (result.status === 401) {
+          window.location.replace('/admin/login');
+          return;
+        }
         notify(result.message ?? 'Không tải được ảnh QR', 'error');
         return;
       }
@@ -61,7 +62,7 @@ export default function PaymentQrsClient() {
     return () => {
       alive = false;
     };
-  }, [router]);
+  }, []);
 
   function pickFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];

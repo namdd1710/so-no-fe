@@ -19,7 +19,6 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import AmountField from './AmountField';
 import { DateField } from '@/components/ui/DateField';
@@ -343,9 +342,9 @@ export default function EntryDialog({
                   />
                   <Typography variant="caption" color="text.secondary">
                     {lockedPrice > 0 ? (
-                      <>Giá lấy theo danh mục. Thêm/sửa giá ở <Link href="/admin/categories">Danh mục khoản</Link>.</>
+                      <>Giá lấy theo danh mục. Thêm/sửa giá ở <a href="/admin/categories">Danh mục khoản</a>.</>
                     ) : row.category.trim() ? (
-                      <>Danh mục mới — nhập đơn giá, khi lưu sẽ tự thêm vào <Link href="/admin/categories">Danh mục khoản</Link>.</>
+                      <>Danh mục mới — nhập đơn giá, khi lưu sẽ tự thêm vào <a href="/admin/categories">Danh mục khoản</a>.</>
                     ) : (
                       <>Gõ tên mới nếu chưa có trong danh sách — sẽ tự tạo danh mục khi lưu.</>
                     )}

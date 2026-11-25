@@ -23,8 +23,6 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DebtorDialog from './DebtorDialog';
@@ -90,7 +88,6 @@ function periodLabel(month: string, from: string, to: string) {
 }
 
 export default function DebtorDetailClient({ debtorId }: Props) {
-  const router = useRouter();
   // Sổ tải từ trình duyệt qua `/api/debtors/:id` (thấy được trong DevTools), không
   // nhận sẵn từ server — lần nào vào màn cũng là dữ liệu mới nhất.
   const [ledger, setLedger] = useState<LedgerResponse | null>(null);
@@ -146,7 +143,7 @@ export default function DebtorDetailClient({ debtorId }: Props) {
     setLoading(false);
 
     if (!result.ok || !result.data) {
-      if (result.status === 401) return router.replace('/admin/login');
+      if (result.status === 401) return window.location.replace('/admin/login');
       const message =
         result.status === 404 ? 'Không tìm thấy con nợ này — có thể đã bị xoá.' : result.message ?? 'Không tải được sổ';
       setLoadError(message);
@@ -196,12 +193,12 @@ export default function DebtorDetailClient({ debtorId }: Props) {
   if (!ledger) {
     return (
       <Stack spacing={2}>
-        <Link href="/admin" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <a href="/admin" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
           <ArrowBackIcon fontSize="small" color="primary" />
           <Typography variant="body2" color="primary" fontWeight={600}>
             Danh sách con nợ
           </Typography>
-        </Link>
+        </a>
         <Paper elevation={0} sx={{ ...softPaperSx, p: 3 }}>
           {loadError ? (
             <Alert severity="error">{loadError}</Alert>
@@ -426,12 +423,12 @@ export default function DebtorDetailClient({ debtorId }: Props) {
   return (
     <>
       <Stack spacing={2}>
-        <Link href="/admin" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <a href="/admin" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
           <ArrowBackIcon fontSize="small" color="primary" />
           <Typography variant="body2" color="primary" fontWeight={600}>
             Danh sách con nợ
           </Typography>
-        </Link>
+        </a>
 
         {/* Một khối trắng như mockup: tên → tổng/CTA → lọc → ngày */}
         <Paper elevation={0} sx={{ ...softPaperSx, p: { xs: 2, sm: 2.5 } }}>

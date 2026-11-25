@@ -23,8 +23,7 @@ import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useColorScheme } from '@mui/material/styles';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { apiFetch } from '@/lib/client-api';
 
@@ -53,12 +52,11 @@ function ThemeToggle() {
 export default function AdminShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
-  const router = useRouter();
 
   async function logout() {
     await apiFetch('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) });
-    router.replace('/admin/login');
-    router.refresh();
+    // Điều hướng cả trang: không để Next tải flight RSC (`?_rsc=…`) cho từng bước.
+    window.location.replace('/admin/login');
   }
 
   /**
@@ -86,7 +84,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         {NAV_ITEMS.map((item) => (
           <ListItemButton
             key={item.href}
-            component={Link}
+            component="a"
             href={item.href}
             selected={isActive(item.href)}
             sx={{

@@ -4,7 +4,6 @@ import Container from '@mui/material/Container';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Link from 'next/link';
 
 export default function NotFound() {
   return (
@@ -18,7 +17,7 @@ export default function NotFound() {
             <Typography variant="body2" color="text.secondary">
               Đường dẫn không tồn tại hoặc đã bị gỡ.
             </Typography>
-            <Button component={Link} href="/admin" variant="contained">
+            <Button component="a" href="/admin" variant="contained">
               Về trang quản lý
             </Button>
           </Stack>

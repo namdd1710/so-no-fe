@@ -21,8 +21,6 @@ import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DebtorDialog from './DebtorDialog';
@@ -44,7 +42,6 @@ function initials(name: string) {
 }
 
 export default function DebtorsClient() {
-  const router = useRouter();
   // Danh sách tải từ trình duyệt (DevTools thấy `GET /api/debtors`), không nhận sẵn
   // từ server nên lần nào mở cũng là số liệu mới.
   const [debtors, setDebtors] = useState<DebtorSummary[]>([]);
@@ -64,13 +61,13 @@ export default function DebtorsClient() {
       const result = await apiFetch<{ debtors: DebtorSummary[] }>(`/api/debtors?includeArchived=${withArchived}`);
       setLoading(false);
       if (!result.ok) {
-        if (result.status === 401) router.replace('/admin/login');
+        if (result.status === 401) window.location.replace('/admin/login');
         else notify(result.message ?? 'Không tải được danh sách', 'error');
         return;
       }
       setDebtors(result.data?.debtors ?? []);
     },
-    [router],
+    [],
   );
 
   // Tải ngay khi mở màn và mỗi lần đổi bộ lọc "hiện cả đã lưu trữ".
@@ -177,9 +174,10 @@ export default function DebtorsClient() {
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                       <Box sx={{ minWidth: 0 }}>
                         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                          <Link href={`/admin/debtors/${debtor.id}`} style={{ color: 'inherit', fontWeight: 600 }}>
+                          {/* Link thường để mở cả trang, không phát sinh request RSC. */}
+                          <a href={`/admin/debtors/${debtor.id}`} style={{ color: 'inherit', fontWeight: 600 }}>
                             {debtor.name}
-                          </Link>
+                          </a>
                           {!debtor.active && <Chip size="small" label="Đã lưu trữ" />}
                         </Stack>
                         <Typography variant="caption" color="text.secondary" display="block">
@@ -275,7 +273,7 @@ export default function DebtorsClient() {
         onSaved={(message, id) => {
           notify(message);
           void load(includeArchived);
-          if (id && !dialog.debtor) router.push(`/admin/debtors/${id}`);
+          if (id && !dialog.debtor) window.location.assign(`/admin/debtors/${id}`);
         }}
       />
 

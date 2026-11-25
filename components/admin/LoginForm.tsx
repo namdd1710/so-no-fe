@@ -9,13 +9,11 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import ResetPasswordDialog from './ResetPasswordDialog';
 import { apiFetch } from '@/lib/client-api';
 
 export default function LoginForm() {
-  const router = useRouter();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -40,8 +38,8 @@ export default function LoginForm() {
       return;
     }
 
-    router.replace('/admin');
-    router.refresh();
+    // Vào thẳng trang quản lý bằng điều hướng cả trang (không phát sinh request RSC).
+    window.location.replace('/admin');
   }
 
   return (
