@@ -25,7 +25,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DebtorDialog from './DebtorDialog';
 import DayEditDialog from '@/components/ledger/DayEditDialog';
@@ -124,6 +124,17 @@ export default function DebtorDetailClient({ initial }: Props) {
   const [voidTarget, setVoidTarget] = useState<SettlementJson | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Bộ lọc đang xem, giữ thêm trong ref để handler chạy ngoài closure của render mới
+  // nhất (lúc mount, lúc trình duyệt khôi phục trang từ bfcache) vẫn tải đúng trang.
+  const filtersRef = useRef<FilterState>({
+    status: initial.status ?? 'unsettled',
+    month: initial.month ?? '',
+    from: initial.from ?? '',
+    to: initial.to ?? '',
+    page: initial.pagination?.page ?? 1,
+    pageSize: initial.pagination?.pageSize ?? 10,
+  });
+
   const { debtor, totals, watermark, groups, settlements, today, pagination } = ledger;
   const activeSettlements = settlements.filter((settlement) => settlement.status === 'active');
 
@@ -151,6 +162,45 @@ export default function DebtorDetailClient({ initial }: Props) {
     setPage(result.data.pagination?.page ?? next.page);
     setPageSize(result.data.pagination?.pageSize ?? next.pageSize);
   }
+
+  // Cứ vào màn là gọi lại server: Router Cache của Next có thể dùng lại bản RSC đã
+  // dựng trước đó, nên danh sách sẽ thiếu khoản vừa thêm cho tới khi người dùng F5.
+  const enteredAt = useRef(false);
+  useEffect(() => {
+    filtersRef.current = { status, month, from, to, page, pageSize };
+  }, [status, month, from, to, page, pageSize]);
+
+  useEffect(() => {
+    if (enteredAt.current) return;
+    enteredAt.current = true;
+    void load(filtersRef.current);
+  }, []);
+
+  // Next có thể dùng lại cây component đã có trong Router Cache khi quay lại màn này.
+  // Lúc đó `useState(initial)` không chạy lại, nên phải thay dữ liệu bằng bản server
+  // vừa render — nếu không danh sách vẫn là bản cũ (thiếu khoản vừa thêm).
+  useEffect(() => {
+    setLedger(initial);
+    setStatus(initial.status ?? 'unsettled');
+    setMonth(initial.month ?? '');
+    setFrom(initial.from ?? '');
+    setTo(initial.to ?? '');
+    setPage(initial.pagination?.page ?? 1);
+    setPageSize(initial.pagination?.pageSize ?? 10);
+    const visible = new Set(initial.entries.map((entry) => entry.id));
+    setSelected((prev) => new Set([...prev].filter((id) => visible.has(id))));
+  }, [initial]);
+
+  // Bấm Back/Forward thì trình duyệt có thể phục hồi nguyên trang từ bfcache — effect
+  // mount không chạy lại, nên phải tự tải lại để không hiện danh sách cũ.
+  useEffect(() => {
+    function onPageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      void load(filtersRef.current);
+    }
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
 
   function currentFilters(overrides: Partial<FilterState> = {}): FilterState {
     return {
