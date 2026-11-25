@@ -28,7 +28,7 @@ type Props = {
   fromDate?: string | null;
   /** Hôm nay — mốc kết thúc của kỳ đang nợ. */
   toDate: string;
-  /** Lời báo trước đây (kèm phản hồi của chủ nợ) — server render sẵn. */
+  /** Lời báo trước đây (kèm phản hồi của chủ nợ) — lấy từ sổ đã tải bằng API. */
   confirmations?: ConfirmationJson[];
 };
 
