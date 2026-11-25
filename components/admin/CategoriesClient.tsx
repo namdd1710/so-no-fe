@@ -16,19 +16,21 @@ import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import AmountField from '@/components/ledger/AmountField';
 import { softPaperSx } from '@/components/ui/softBlock';
 import { apiFetch } from '@/lib/client-api';
 import { formatVnd } from '@/lib/format';
 import type { CategoryJson } from '@/lib/types';
 
-type Props = { initial: CategoryJson[] };
-
 type Snack = { open: boolean; message: string; severity: 'success' | 'error' | 'info' };
 
-export default function CategoriesClient({ initial }: Props) {
-  const [items, setItems] = useState<CategoryJson[]>(initial);
+export default function CategoriesClient() {
+  const router = useRouter();
+  // Danh mục tải từ trình duyệt (DevTools thấy `GET /api/categories`).
+  const [items, setItems] = useState<CategoryJson[]>([]);
+  const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
   const [digits, setDigits] = useState('');
   const [saving, setSaving] = useState(false);
@@ -40,6 +42,24 @@ export default function CategoriesClient({ initial }: Props) {
 
   const notify = (message: string, severity: Snack['severity'] = 'success') =>
     setSnack({ open: true, message, severity });
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const result = await apiFetch<{ categories: CategoryJson[] }>('/api/categories');
+      if (!alive) return;
+      setLoading(false);
+      if (!result.ok) {
+        if (result.status === 401) return router.replace('/admin/login');
+        notify(result.message ?? 'Không tải được danh mục', 'error');
+        return;
+      }
+      setItems(result.data?.categories ?? []);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [router]);
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -155,7 +175,14 @@ export default function CategoriesClient({ initial }: Props) {
           />
         )}
 
-        {items.length === 0 ? (
+        {loading && items.length === 0 ? (
+          <Stack direction="row" spacing={1} alignItems="center">
+            <CircularProgress size={18} />
+            <Typography variant="body2" color="text.secondary">
+              Đang tải…
+            </Typography>
+          </Stack>
+        ) : items.length === 0 ? (
           <Alert severity="info">Chưa có danh mục nào. Thêm món đầu tiên để dùng khi nhập khoản.</Alert>
         ) : (
           <Paper elevation={0} sx={{ ...softPaperSx, p: { xs: 0.5, sm: 1 } }}>

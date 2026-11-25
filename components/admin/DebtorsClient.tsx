@@ -23,7 +23,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DebtorDialog from './DebtorDialog';
 import DueDateChip from '@/components/ledger/DueDateChip';
@@ -34,8 +34,6 @@ import { apiFetch } from '@/lib/client-api';
 import { formatDateVn, todayVn } from '@/lib/format';
 import type { DebtorSummary } from '@/lib/types';
 
-type Props = { initial: DebtorSummary[] };
-
 type Snack = { open: boolean; message: string; severity: 'success' | 'error' | 'info' };
 
 function initials(name: string) {
@@ -45,11 +43,13 @@ function initials(name: string) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export default function DebtorsClient({ initial }: Props) {
+export default function DebtorsClient() {
   const router = useRouter();
-  const [debtors, setDebtors] = useState<DebtorSummary[]>(initial);
+  // Danh sách tải từ trình duyệt (DevTools thấy `GET /api/debtors`), không nhận sẵn
+  // từ server nên lần nào mở cũng là số liệu mới.
+  const [debtors, setDebtors] = useState<DebtorSummary[]>([]);
   const [includeArchived, setIncludeArchived] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [dialog, setDialog] = useState<{ open: boolean; debtor: DebtorSummary | null }>({ open: false, debtor: null });
   const [dueTarget, setDueTarget] = useState<DebtorSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DebtorSummary | null>(null);
@@ -73,14 +73,8 @@ export default function DebtorsClient({ initial }: Props) {
     [router],
   );
 
-  // Lần đầu đã có dữ liệu server render sẵn; chỉ tải lại khi đổi bộ lọc.
-  // (Trước đây effect chạy cả lúc mount nên danh sách vừa hiện đã kèm "Đang tải…".)
-  const skipFilterLoad = useRef(true);
+  // Tải ngay khi mở màn và mỗi lần đổi bộ lọc "hiện cả đã lưu trữ".
   useEffect(() => {
-    if (skipFilterLoad.current) {
-      skipFilterLoad.current = false;
-      return;
-    }
     void load(includeArchived);
   }, [includeArchived, load]);
 

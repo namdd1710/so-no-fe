@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import DebtorsClient from '@/components/admin/DebtorsClient';
-import { fetchAdmin } from '@/lib/api';
-import type { DebtorSummary } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Con nợ · Sổ Nợ' };
 
-export default async function AdminHomePage() {
-  const { data } = await fetchAdmin<{ debtors: DebtorSummary[] }>('/api/debtors');
-
-  return <DebtorsClient initial={data?.debtors ?? []} />;
+/**
+ * Trang chỉ là vỏ — danh sách do trình duyệt gọi `/api/debtors` (thấy được trong
+ * DevTools → Network) nên luôn là dữ liệu mới nhất, không phụ thuộc cache của Next.
+ */
+export default function AdminHomePage() {
+  return <DebtorsClient />;
 }

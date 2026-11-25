@@ -14,20 +14,22 @@ import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { softPaperSx } from '@/components/ui/softBlock';
 import { apiFetch } from '@/lib/client-api';
 import type { PaymentQrJson } from '@/lib/types';
-
-type Props = { initial: PaymentQrJson[] };
 
 type Snack = { open: boolean; message: string; severity: 'success' | 'error' | 'info' };
 
 /** ~1,1 MB nhị phân — khớp giới hạn `MAX_QR_IMAGE_CHARS` của BE. */
 const MAX_BASE64 = 1_600_000;
 
-export default function PaymentQrsClient({ initial }: Props) {
-  const [items, setItems] = useState<PaymentQrJson[]>(initial);
+export default function PaymentQrsClient() {
+  const router = useRouter();
+  // Ảnh QR tải từ trình duyệt (DevTools thấy `GET /api/payment-qrs`).
+  const [items, setItems] = useState<PaymentQrJson[]>([]);
+  const [loading, setLoading] = useState(true);
   const [bankName, setBankName] = useState('');
   const [accountName, setAccountName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
@@ -42,6 +44,24 @@ export default function PaymentQrsClient({ initial }: Props) {
 
   const notify = (message: string, severity: Snack['severity'] = 'success') =>
     setSnack({ open: true, message, severity });
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const result = await apiFetch<{ paymentQrs: PaymentQrJson[] }>('/api/payment-qrs');
+      if (!alive) return;
+      setLoading(false);
+      if (!result.ok) {
+        if (result.status === 401) return router.replace('/admin/login');
+        notify(result.message ?? 'Không tải được ảnh QR', 'error');
+        return;
+      }
+      setItems(result.data?.paymentQrs ?? []);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [router]);
 
   function pickFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -227,7 +247,14 @@ export default function PaymentQrsClient({ initial }: Props) {
           </Stack>
         </Paper>
 
-        {items.length === 0 ? (
+        {loading && items.length === 0 ? (
+          <Stack direction="row" spacing={1} alignItems="center">
+            <CircularProgress size={18} />
+            <Typography variant="body2" color="text.secondary">
+              Đang tải…
+            </Typography>
+          </Stack>
+        ) : items.length === 0 ? (
           <Alert severity="info">
             Chưa có ảnh QR nào. Tải lên ít nhất một ảnh để trang của con nợ hiện mã chuyển khoản.
           </Alert>

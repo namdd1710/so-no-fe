@@ -47,7 +47,7 @@ import { apiFetch } from '@/lib/client-api';
 import { formatDateVn, formatDateTimeVn, formatMonthVn, formatVnd } from '@/lib/format';
 import type { EntryJson, LedgerResponse, SettlementJson } from '@/lib/types';
 
-type Props = { initial: LedgerResponse };
+type Props = { debtorId: string };
 
 type Status = 'unsettled' | 'settled' | 'all';
 
@@ -89,16 +89,19 @@ function periodLabel(month: string, from: string, to: string) {
   return 'tất cả';
 }
 
-export default function DebtorDetailClient({ initial }: Props) {
+export default function DebtorDetailClient({ debtorId }: Props) {
   const router = useRouter();
-  const [ledger, setLedger] = useState<LedgerResponse>(initial);
-  const [status, setStatus] = useState<Status>(initial.status ?? 'unsettled');
-  const [month, setMonth] = useState(initial.month ?? '');
-  const [from, setFrom] = useState(initial.from ?? '');
-  const [to, setTo] = useState(initial.to ?? '');
-  const [page, setPage] = useState(initial.pagination?.page ?? 1);
-  const [pageSize, setPageSize] = useState(initial.pagination?.pageSize ?? 10);
-  const [loading, setLoading] = useState(false);
+  // Sổ tải từ trình duyệt qua `/api/debtors/:id` (thấy được trong DevTools), không
+  // nhận sẵn từ server — lần nào vào màn cũng là dữ liệu mới nhất.
+  const [ledger, setLedger] = useState<LedgerResponse | null>(null);
+  const [status, setStatus] = useState<Status>('unsettled');
+  const [month, setMonth] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [snack, setSnack] = useState<Snack>({ open: false, message: '', severity: 'success' });
 
   // `date` = ngày gợi ý khi thêm mới, để nút + trong một ngày mở đúng ngày đó.
@@ -111,7 +114,7 @@ export default function DebtorDetailClient({ initial }: Props) {
   }>({
     open: false,
     entry: null,
-    date: initial.today,
+    date: '',
     startDate: null,
   });
   const [settleOpen, setSettleOpen] = useState(false);
@@ -127,30 +130,32 @@ export default function DebtorDetailClient({ initial }: Props) {
   // Bộ lọc đang xem, giữ thêm trong ref để handler chạy ngoài closure của render mới
   // nhất (lúc mount, lúc trình duyệt khôi phục trang từ bfcache) vẫn tải đúng trang.
   const filtersRef = useRef<FilterState>({
-    status: initial.status ?? 'unsettled',
-    month: initial.month ?? '',
-    from: initial.from ?? '',
-    to: initial.to ?? '',
-    page: initial.pagination?.page ?? 1,
-    pageSize: initial.pagination?.pageSize ?? 10,
+    status: 'unsettled',
+    month: '',
+    from: '',
+    to: '',
+    page: 1,
+    pageSize: 10,
   });
-
-  const { debtor, totals, watermark, groups, settlements, today, pagination } = ledger;
-  const activeSettlements = settlements.filter((settlement) => settlement.status === 'active');
 
   const notify = (message: string, severity: Snack['severity'] = 'success') => setSnack({ open: true, message, severity });
 
   async function load(next: FilterState) {
     setLoading(true);
-    const result = await apiFetch<LedgerResponse>(`/api/debtors/${debtor.id}${buildQuery(next)}`);
+    const result = await apiFetch<LedgerResponse>(`/api/debtors/${debtorId}${buildQuery(next)}`);
     setLoading(false);
 
     if (!result.ok || !result.data) {
       if (result.status === 401) return router.replace('/admin/login');
-      notify(result.message ?? 'Không tải được sổ', 'error');
+      const message =
+        result.status === 404 ? 'Không tìm thấy con nợ này — có thể đã bị xoá.' : result.message ?? 'Không tải được sổ';
+      setLoadError(message);
+      notify(message, 'error');
       return;
     }
 
+    setLoadError(null);
+    document.title = `${result.data.debtor.name} · Sổ Nợ`;
     setLedger(result.data);
     // Bỏ khỏi vùng chọn những khoản không còn hiển thị sau khi lọc/tải lại.
     const visible = new Set(result.data.entries.map((entry) => entry.id));
@@ -176,21 +181,6 @@ export default function DebtorDetailClient({ initial }: Props) {
     void load(filtersRef.current);
   }, []);
 
-  // Next có thể dùng lại cây component đã có trong Router Cache khi quay lại màn này.
-  // Lúc đó `useState(initial)` không chạy lại, nên phải thay dữ liệu bằng bản server
-  // vừa render — nếu không danh sách vẫn là bản cũ (thiếu khoản vừa thêm).
-  useEffect(() => {
-    setLedger(initial);
-    setStatus(initial.status ?? 'unsettled');
-    setMonth(initial.month ?? '');
-    setFrom(initial.from ?? '');
-    setTo(initial.to ?? '');
-    setPage(initial.pagination?.page ?? 1);
-    setPageSize(initial.pagination?.pageSize ?? 10);
-    const visible = new Set(initial.entries.map((entry) => entry.id));
-    setSelected((prev) => new Set([...prev].filter((id) => visible.has(id))));
-  }, [initial]);
-
   // Bấm Back/Forward thì trình duyệt có thể phục hồi nguyên trang từ bfcache — effect
   // mount không chạy lại, nên phải tự tải lại để không hiện danh sách cũ.
   useEffect(() => {
@@ -201,6 +191,35 @@ export default function DebtorDetailClient({ initial }: Props) {
     window.addEventListener('pageshow', onPageShow);
     return () => window.removeEventListener('pageshow', onPageShow);
   }, []);
+
+  // Chưa có dữ liệu: chỉ hiện trạng thái tải/lỗi, sổ sẽ được API trả về ngay sau đó.
+  if (!ledger) {
+    return (
+      <Stack spacing={2}>
+        <Link href="/admin" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <ArrowBackIcon fontSize="small" color="primary" />
+          <Typography variant="body2" color="primary" fontWeight={600}>
+            Danh sách con nợ
+          </Typography>
+        </Link>
+        <Paper elevation={0} sx={{ ...softPaperSx, p: 3 }}>
+          {loadError ? (
+            <Alert severity="error">{loadError}</Alert>
+          ) : (
+            <Stack direction="row" spacing={1.5} alignItems="center">
+              <CircularProgress size={20} />
+              <Typography variant="body2" color="text.secondary">
+                Đang tải sổ…
+              </Typography>
+            </Stack>
+          )}
+        </Paper>
+      </Stack>
+    );
+  }
+
+  const { debtor, totals, watermark, groups, settlements, today, pagination } = ledger;
+  const activeSettlements = settlements.filter((settlement) => settlement.status === 'active');
 
   function currentFilters(overrides: Partial<FilterState> = {}): FilterState {
     return {
