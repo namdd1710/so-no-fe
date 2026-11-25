@@ -98,7 +98,8 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <Alert severity="info">
-            Không xoá khoản nào. Sau khi chốt, &ldquo;chưa thanh toán&rdquo; chỉ còn các khoản <strong>sau</strong> ngày chốt.
+            Không xoá khoản nào. Sau khi chốt, &ldquo;chưa thanh toán&rdquo; chỉ còn các khoản <strong>sau</strong> ngày
+            chốt — thêm khoản cùng ngày chốt sau lúc này vẫn được.
           </Alert>
 
           <DateField

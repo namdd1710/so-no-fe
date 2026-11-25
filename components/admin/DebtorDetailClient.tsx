@@ -312,7 +312,7 @@ export default function DebtorDetailClient({ initial }: Props) {
   function entryActions(entry: EntryJson) {
     if (!entry.editable) {
       return (
-        <Tooltip title={`Khoản thuộc kỳ đã chốt. Huỷ chốt kỳ ${formatDateVn(watermark)} để sửa.`}>
+        <Tooltip title={`Khoản tạo trước lúc chốt kỳ ${formatDateVn(watermark)}. Huỷ chốt kỳ đó để sửa.`}>
           <Typography variant="caption" color="text.secondary">
             Đã chốt
           </Typography>
@@ -457,8 +457,9 @@ export default function DebtorDetailClient({ initial }: Props) {
 
             {watermark && (
               <Alert severity="info" sx={{ borderRadius: 1 }}>
-                Sổ đã chốt đến <strong>{formatDateVn(watermark)}</strong>. Khoản trong kỳ đã chốt bị khoá — huỷ ở{' '}
-                <em>Lịch sử thanh toán</em> nếu cần.
+                Sổ đã chốt đến <strong>{formatDateVn(watermark)}</strong>. Khoản trong kỳ đã chốt bị khoá — trừ khoản
+                cùng ngày chốt mà bạn tạo <em>sau</em> lúc chốt. Cần sửa khoản cũ thì huỷ chốt ở{' '}
+                <em>Lịch sử thanh toán</em>.
               </Alert>
             )}
 
