@@ -376,6 +376,15 @@ export default function DebtorDetailClient({ debtorId }: Props) {
   }
 
   function entryActions(entry: EntryJson) {
+    if (entry.carryOfSettlementId) {
+      return (
+        <Tooltip title="Khoản còn nợ do lần chốt một phần sinh ra. Huỷ lần chốt đó nếu muốn thay đổi.">
+          <Typography variant="caption" color="text.secondary">
+            Còn nợ
+          </Typography>
+        </Tooltip>
+      );
+    }
     if (!entry.editable) {
       return (
         <Tooltip title={`Khoản tạo trước lúc chốt kỳ ${formatDateVn(watermark)}. Huỷ chốt kỳ đó để sửa.`}>
@@ -677,6 +686,13 @@ export default function DebtorDetailClient({ debtorId }: Props) {
                     <Box sx={{ py: 1.25, minWidth: 0 }}>
                       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                         <MoneyText amount={settlement.amount} suffix="₫" fontWeight={600} />
+                        {settlement.carriedAmount > 0 && (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label={`Còn ${formatVnd(settlement.carriedAmount)}₫`}
+                          />
+                        )}
                         {settlement.status === 'void' && <Chip size="small" color="warning" label="Đã huỷ" />}
                       </Stack>
                       <Typography variant="caption" color="text.secondary" display="block">

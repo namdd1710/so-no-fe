@@ -11,10 +11,11 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
+import AmountField from './AmountField';
 import MoneyText from './MoneyText';
 import { DateField } from '@/components/ui/DateField';
 import { apiFetch } from '@/lib/client-api';
-import { formatDateVn, nextDay } from '@/lib/format';
+import { formatDateVn, formatVnd, nextDay } from '@/lib/format';
 import type { SettlePreview } from '@/lib/types';
 
 type Props = {
@@ -30,10 +31,14 @@ type Props = {
 /**
  * Dialog chốt đã thanh toán (BRIEF §4.3):
  * kỳ = sau lần chốt trước → ngày chốt (W ≤ D ≤ T), kèm tổng tiền / số khoản / số ngày.
+ *
+ * Số tiền đã nhận mặc định bằng tổng kỳ nhưng sửa được: con nợ trả trước một
+ * phần thì phần còn lại được ghi thành khoản "Còn nợ sau chốt".
  */
 export default function SettleDialog({ open, onClose, debtorId, today, watermark, onSettled, onRejected }: Props) {
   const [date, setDate] = useState(today);
   const [preview, setPreview] = useState<SettlePreview | null>(null);
+  const [amountText, setAmountText] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +47,7 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
     if (!open) return;
     setDate(today);
     setError(null);
+    setAmountText('');
   }, [open, today]);
 
   useEffect(() => {
@@ -58,6 +64,8 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
         return;
       }
       setPreview(result.data);
+      // Mặc định chốt đủ kỳ; chủ nợ sửa lại nếu mới nhận một phần.
+      setAmountText(result.data.ok ? String(result.data.amount) : '');
     });
 
     return () => {
@@ -65,15 +73,31 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
     };
   }, [open, date, debtorId]);
 
+  const total = preview?.ok ? preview.amount : 0;
+  const received = amountText ? Number(amountText) : 0;
+  // Kỳ không có số dư (tổng ≤ 0) thì chỉ chốt đủ, không chia phần được.
+  const partialAllowed = total > 0;
+  const overTotal = Boolean(amountText) && received > total;
+  const carried = Math.max(total - received, 0);
+  const amountError = overTotal ? `Không được lớn hơn tổng kỳ (${formatVnd(total)}₫)` : undefined;
+  const canConfirm =
+    Boolean(preview?.ok) && (!partialAllowed || (Boolean(amountText) && received > 0 && !overTotal));
+
   async function confirm() {
-    if (!preview?.ok) return;
+    if (!preview?.ok || !canConfirm) return;
     setSaving(true);
     setError(null);
 
-    const result = await apiFetch<{ settlement: { amount: number } }>(`/api/debtors/${debtorId}/settle`, {
-      method: 'POST',
-      body: JSON.stringify({ periodEnd: date, expectedWatermark: watermark ?? '' }),
-    });
+    const payload: Record<string, unknown> = { periodEnd: date, expectedWatermark: watermark ?? '' };
+    if (partialAllowed) payload.amount = received;
+
+    const result = await apiFetch<{ settlement: { amount: number; carriedAmount: number } }>(
+      `/api/debtors/${debtorId}/settle`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
     setSaving(false);
 
     if (!result.ok) {
@@ -98,8 +122,8 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <Alert severity="info">
-            Không xoá khoản nào. Sau khi chốt, &ldquo;chưa thanh toán&rdquo; chỉ còn các khoản <strong>sau</strong> ngày
-            chốt — thêm khoản cùng ngày chốt sau lúc này vẫn được.
+            Không xoá khoản nào. Sau khi chốt, các khoản tới ngày chốt được coi là đã trả. Nếu con nợ mới trả{' '}
+            <strong>một phần</strong>, phần còn lại được ghi thành khoản “Còn nợ sau chốt”.
           </Alert>
 
           <DateField
@@ -158,6 +182,24 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
             )}
           </Box>
 
+          {partialAllowed && (
+            <Stack spacing={1}>
+              <AmountField
+                label="Số tiền đã nhận"
+                value={amountText}
+                onChange={setAmountText}
+                error={amountError}
+                helperText="Mặc định bằng tổng kỳ. Sửa lại nếu con nợ mới trả một phần."
+              />
+              {carried > 0 && !overTotal && (
+                <Alert severity="warning" icon={false}>
+                  Con nợ còn nợ <strong>{formatVnd(carried)}₫</strong> — sẽ ghi thành khoản “Còn nợ sau chốt” ngày{' '}
+                  {formatDateVn(date)}.
+                </Alert>
+              )}
+            </Stack>
+          )}
+
           {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       </DialogContent>
@@ -165,7 +207,7 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
         <Button onClick={onClose} disabled={saving}>
           Huỷ
         </Button>
-        <Button variant="contained" onClick={confirm} disabled={saving || loading || !preview?.ok}>
+        <Button variant="contained" onClick={confirm} disabled={saving || loading || !canConfirm}>
           {saving ? 'Đang chốt…' : 'Xác nhận chốt'}
         </Button>
       </DialogActions>

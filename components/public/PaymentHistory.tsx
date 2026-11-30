@@ -9,9 +9,20 @@ import Divider from '@mui/material/Divider';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import MoneyText from '@/components/ledger/MoneyText';
-import { formatDateVn } from '@/lib/format';
+import { formatDateVn, formatVnd } from '@/lib/format';
 
-type Item = { id: string; periodStart: string | null; periodEnd: string; amount: number; entryCount: number };
+type Item = {
+  id: string;
+  periodStart: string | null;
+  periodEnd: string;
+  /** Số tiền thực nhận (chốt một phần thì nhỏ hơn tổng kỳ). */
+  amount: number;
+  /** Tổng kỳ lúc chốt. */
+  periodAmount: number;
+  /** Phần còn nợ ghi thành khoản mới (0 = chốt đủ). */
+  carriedAmount: number;
+  entryCount: number;
+};
 
 /** Lịch sử "đã thanh toán" cho trang công khai (BRIEF §4.4). */
 export default function PaymentHistory({ settlements }: { settlements: Item[] }) {
@@ -57,8 +68,11 @@ export default function PaymentHistory({ settlements }: { settlements: Item[] })
                   </Typography>
                   <MoneyText amount={item.amount} suffix="₫" fontWeight={600} />
                 </Stack>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" color="text.secondary" display="block">
                   {item.periodStart ? `Kỳ sau ${formatDateVn(item.periodStart)}` : 'Kỳ từ đầu sổ'} · {item.entryCount} khoản
+                  {item.carriedAmount > 0
+                    ? ` · kỳ ${formatVnd(item.periodAmount)}₫, còn lại ${formatVnd(item.carriedAmount)}₫ chuyển sang nợ mới`
+                    : ''}
                 </Typography>
               </Box>
             ))}

@@ -37,6 +37,8 @@ export type EntryJson = {
   /** Ngày kết thúc của khoảng (null nếu khoản một ngày). */
   endDate: string | null;
   note: string;
+  /** Có giá trị khi khoản này do một lần chốt MỘT PHẦN sinh ra (khoản còn nợ). */
+  carryOfSettlementId: string | null;
   editable: boolean;
   createdAt: string;
   updatedAt: string;
@@ -46,7 +48,12 @@ export type SettlementJson = {
   id: string;
   periodStart: string | null;
   periodEnd: string;
+  /** Số tiền thực nhận. */
   amount: number;
+  /** Tổng kỳ lúc chốt (bằng `amount` với lần chốt đủ). */
+  periodAmount: number;
+  /** Phần còn nợ đã chuyển thành khoản mới (0 = chốt đủ). */
+  carriedAmount: number;
   entryCount: number;
   status: 'active' | 'void';
   voidReason: string | null;
@@ -155,7 +162,16 @@ export type PublicLedgerResponse = {
   confirmations: ConfirmationJson[];
   entries: PublicEntry[];
   groups: { date: string; total: number; count: number; entries: PublicEntry[] }[];
-  settlements: { id: string; periodStart: string | null; periodEnd: string; amount: number; entryCount: number; createdAt: string }[];
+  settlements: {
+    id: string;
+    periodStart: string | null;
+    periodEnd: string;
+    amount: number;
+    periodAmount: number;
+    carriedAmount: number;
+    entryCount: number;
+    createdAt: string;
+  }[];
   month: string | null;
   status: 'unsettled' | 'settled' | 'all';
   from: string | null;
