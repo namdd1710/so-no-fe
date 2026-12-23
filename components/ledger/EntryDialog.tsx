@@ -2,16 +2,15 @@
 
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import RemoveIcon from '@mui/icons-material/Remove';
 import Autocomplete from '@mui/material/Autocomplete';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -19,13 +18,14 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import { alpha } from '@mui/material/styles';
 import { useEffect, useMemo, useState } from 'react';
 import AmountField from './AmountField';
 import { DateField } from '@/components/ui/DateField';
 import { statusToggleGroupSx } from '@/components/ui/softBlock';
 import { apiFetch } from '@/lib/client-api';
 import { formatDateVn, formatVnd } from '@/lib/format';
-import type { CategoryJson, EntryJson } from '@/lib/types';
+import type { CategoryJson, EntryJson, EntryKind } from '@/lib/types';
 
 type Props = {
   open: boolean;
@@ -56,7 +56,7 @@ type Row = {
   /** Đơn giá, chuỗi chữ số. */
   digits: string;
   quantity: string;
-  negative: boolean;
+  entryKind: EntryKind;
   note: string;
 };
 
@@ -64,7 +64,7 @@ let rowSeq = 0;
 
 function emptyRow(): Row {
   rowSeq += 1;
-  return { key: `row-${rowSeq}`, category: '', digits: '', quantity: '1', negative: false, note: '' };
+  return { key: `row-${rowSeq}`, category: '', digits: '', quantity: '1', entryKind: 'debt', note: '' };
 }
 
 /** Số ngày trong [from, to], tính cả hai đầu (lịch UTC cho khỏi lệch múi giờ). */
@@ -76,7 +76,7 @@ function rangeDays(from: string, to: string): number {
 }
 
 function unitOf(row: Row): number {
-  return (Number(row.digits) || 0) * (row.negative ? -1 : 1);
+  return Number(row.digits) || 0;
 }
 
 function qtyOf(row: Row): number {
@@ -125,7 +125,7 @@ export default function EntryDialog({
             // Đơn giá hiển thị riêng; khoản cũ (chưa có unitAmount) thì lấy tổng.
             digits: String(Math.abs(entry.unitAmount ?? entry.amount)),
             quantity: String(entry.quantity ?? 1),
-            negative: entry.amount < 0,
+            entryKind: entry.entryKind ?? (entry.amount < 0 ? 'deduction' : 'debt'),
             note: entry.note ?? '',
           }
         : emptyRow(),
@@ -151,7 +151,9 @@ export default function EntryDialog({
 
   // Khoảng ngày chỉ để mô tả phạm vi — vẫn MỘT bản ghi cho mỗi khoản.
   const days = useMemo(() => (mode === 'range' ? rangeDays(fromDate, toDate) : 1), [mode, fromDate, toDate]);
-  const total = rows.reduce((sum, row) => sum + amountOf(row), 0);
+  const debtTotal = rows.reduce((sum, row) => sum + (row.entryKind === 'debt' ? amountOf(row) : 0), 0);
+  const deductionTotal = rows.reduce((sum, row) => sum + (row.entryKind === 'deduction' ? amountOf(row) : 0), 0);
+  const total = debtTotal - deductionTotal;
 
   function patchRow(key: string, patch: Partial<Row>) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -182,14 +184,18 @@ export default function EntryDialog({
     for (const [index, row] of rows.entries()) {
       const label = rows.length > 1 ? `Khoản ${index + 1}: ` : '';
       if (!row.category.trim()) return setError(`${label}nhập danh mục`);
-      if (!row.digits || Number(row.digits) === 0) return setError(`${label}nhập đơn giá khác 0`);
-      if (!Number.isInteger(Number(row.quantity)) || qtyOf(row) < 1 || qtyOf(row) > 1000) {
+      if (!Number.isSafeInteger(Number(row.digits)) || Number(row.digits) <= 0) {
+        return setError(`${label}nhập đơn giá là số nguyên dương`);
+      }
+      if (!Number.isInteger(Number(row.quantity)) || Number(row.quantity) < 1 || Number(row.quantity) > 1000) {
         return setError(`${label}số lượng phải là số nguyên từ 1 đến 1000`);
       }
+      if (!Number.isSafeInteger(amountOf(row))) return setError(`${label}số tiền quá lớn`);
     }
 
     const items = rows.map((row) => ({
       category: row.category.trim(),
+      entryKind: row.entryKind,
       unitAmount: unitOf(row),
       quantity: qtyOf(row),
       note: row.note.trim(),
@@ -202,8 +208,8 @@ export default function EntryDialog({
           body: JSON.stringify(
             mode === 'range'
               ? // Sửa: ngày kết thúc nằm ở `date`, ngày bắt đầu ở `startDate`.
-                { ...items[0], date: toDate, startDate: fromDate }
-              : { ...items[0], date, startDate: null },
+                { ...items[0], entryType: mode, date: toDate, startDate: fromDate }
+              : { ...items[0], entryType: mode, date, startDate: null },
           ),
         })
       : await apiFetch<SaveResponse>(`/api/debtors/${debtorId}/entries`, {
@@ -271,14 +277,22 @@ export default function EntryDialog({
           {/* ---------- Danh sách khoản ---------- */}
           <Stack spacing={2}>
             {rows.map((row, index) => {
-              // Giá do danh mục quyết định khi THÊM khoản; sửa khoản cũ vẫn cho
-              // chỉnh giá để còn sửa được khoản nhập nhầm.
-              const lockedPrice = editing ? 0 : priceByCategory.get(row.category.trim()) ?? 0;
+              // Khoản trừ dùng số tiền thực tế, kể cả khi chọn danh mục có giá sẵn.
+              const lockedPrice = editing || row.entryKind === 'deduction' ? 0 : priceByCategory.get(row.category.trim()) ?? 0;
+              const deduction = row.entryKind === 'deduction';
+              const rowColor = deduction ? 'success' : 'primary';
 
               return (
               <Box
                 key={row.key}
-                sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}
+                sx={{
+                  border: 1,
+                  borderLeft: 4,
+                  borderColor: `${rowColor}.main`,
+                  bgcolor: (theme) => alpha(theme.palette[rowColor].main, 0.05),
+                  borderRadius: 1,
+                  p: 2,
+                }}
               >
                 <Stack spacing={1.5}>
                   <Stack direction="row" alignItems="center" justifyContent="space-between">
@@ -297,6 +311,42 @@ export default function EntryDialog({
                       </Tooltip>
                     )}
                   </Stack>
+
+                  <ToggleButtonGroup
+                    exclusive
+                    fullWidth
+                    size="small"
+                    value={row.entryKind}
+                    aria-label={`Loại giao dịch khoản ${index + 1}`}
+                    disabled={saving}
+                    onChange={(_event, next: EntryKind | null) => {
+                      if (!next) return;
+                      const suggested = priceByCategory.get(row.category.trim());
+                      patchRow(row.key, {
+                        entryKind: next,
+                        ...(!editing && next === 'debt' && suggested ? { digits: String(suggested) } : null),
+                      });
+                    }}
+                    sx={{
+                      '& .MuiToggleButton-root': { gap: 0.5, fontWeight: 600 },
+                      '& .MuiToggleButton-root[value="debt"].Mui-selected': {
+                        color: 'primary.main',
+                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.14),
+                      },
+                      '& .MuiToggleButton-root[value="deduction"].Mui-selected': {
+                        color: 'success.main',
+                        bgcolor: (theme) => alpha(theme.palette.success.main, 0.14),
+                      },
+                    }}
+                  >
+                    <ToggleButton value="debt"><AddIcon fontSize="small" />Khoản nợ</ToggleButton>
+                    <ToggleButton value="deduction"><RemoveIcon fontSize="small" />Khoản trừ</ToggleButton>
+                  </ToggleButtonGroup>
+                  <Typography variant="caption" color={`${rowColor}.main`}>
+                    {deduction
+                      ? 'Nhập số dương. Khoản này sẽ tự động trừ khỏi số nợ, ví dụ tiền đặt đồ ăn hộ.'
+                      : 'Nhập số dương. Khoản này sẽ được cộng vào số nợ.'}
+                  </Typography>
 
                   <Autocomplete
                     freeSolo
@@ -341,8 +391,12 @@ export default function EntryDialog({
                     )}
                   />
                   <Typography variant="caption" color="text.secondary">
-                    {lockedPrice > 0 ? (
+                    {deduction ? (
+                      <>Chọn hoặc nhập nội dung khoản trừ, rồi điền số tiền thực tế.</>
+                    ) : lockedPrice > 0 ? (
                       <>Giá lấy theo danh mục. Thêm/sửa giá ở <a href="/admin/categories">Danh mục khoản</a>.</>
+                    ) : editing ? (
+                      <>Có thể điều chỉnh đơn giá của khoản đang sửa.</>
                     ) : row.category.trim() ? (
                       <>Danh mục mới — nhập đơn giá, khi lưu sẽ tự thêm vào <a href="/admin/categories">Danh mục khoản</a>.</>
                     ) : (
@@ -360,9 +414,11 @@ export default function EntryDialog({
                         error={undefined}
                         readOnly={lockedPrice > 0}
                         helperText={
-                          lockedPrice > 0
+                          deduction
+                            ? 'Số tiền dương cần trừ cho mỗi đơn vị'
+                            : lockedPrice > 0
                             ? 'Giá theo danh mục — sửa ở trang Danh mục khoản'
-                            : row.category.trim()
+                            : !editing && row.category.trim()
                               ? 'Đơn giá của danh mục mới'
                               : undefined
                         }
@@ -387,15 +443,9 @@ export default function EntryDialog({
                     fullWidth
                   />
 
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={row.negative}
-                        onChange={(event) => patchRow(row.key, { negative: event.target.checked })}
-                      />
-                    }
-                    label="Khoản giảm nợ (trả trước)"
-                  />
+                  <Typography variant="body2" color={`${rowColor}.main`} fontWeight={600}>
+                    {deduction ? 'Trừ khỏi nợ: −' : 'Cộng vào nợ: +'}{formatVnd(amountOf(row))}₫
+                  </Typography>
                 </Stack>
               </Box>
               );
@@ -408,21 +458,23 @@ export default function EntryDialog({
             </Button>
           )}
 
-          <Alert severity={rows.some((row) => row.negative) ? 'warning' : 'info'} icon={false}>
-            {mode === 'range' ? (
-              <>
-                {rows.length > 1 ? `${rows.length} khoản` : 'Một khoản'} cho khoảng {formatDateVn(fromDate)} →{' '}
-                {formatDateVn(toDate)}
-                {days > 0 ? ` (${days} ngày)` : ''}
-                <br />
-                Tổng sẽ ghi: <strong>{formatVnd(total)}₫</strong>
-              </>
-            ) : (
-              <>
-                {rows.length > 1 ? `${rows.length} khoản` : 'Sẽ ghi'}: <strong>{formatVnd(total)}₫</strong> ngày{' '}
-                {formatDateVn(date)}
-              </>
-            )}
+          <Alert severity={total < 0 ? 'success' : 'info'} icon={false}>
+            <Stack spacing={0.5} aria-live="polite">
+              <Typography variant="body2">
+                {mode === 'range'
+                  ? `${rows.length} khoản cho khoảng ${formatDateVn(fromDate)} → ${formatDateVn(toDate)}${days > 0 ? ` (${days} ngày)` : ''}`
+                  : `${rows.length} khoản ngày ${formatDateVn(date)}`}
+              </Typography>
+              <Typography variant="body2" color="primary.main">
+                Tổng khoản nợ: +{formatVnd(debtTotal)}₫
+              </Typography>
+              <Typography variant="body2" color="success.main">
+                Tổng khoản trừ: −{formatVnd(deductionTotal)}₫
+              </Typography>
+              <Typography variant="body2" fontWeight={700}>
+                {total > 0 ? 'Nợ tăng' : total < 0 ? 'Nợ giảm' : 'Thay đổi số nợ'}: {formatVnd(Math.abs(total))}₫
+              </Typography>
+            </Stack>
           </Alert>
 
           {mode === 'range' && (

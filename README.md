@@ -66,6 +66,19 @@ Ba lớp:
 
 ## 6. Mobile-first
 
+Mỗi khoản có **loại giao dịch** riêng, độc lập với phạm vi một ngày/khoảng ngày:
+
+- **Khoản nợ** (`entryKind: "debt"`): nền xanh dương, nhãn và dấu **+**.
+- **Khoản trừ** (`entryKind: "deduction"`): nền xanh lá, nhãn và dấu **−**.
+
+Cả hai đều nhập đơn giá là **số nguyên dương**. Backend tính số dư = tổng khoản nợ − tổng khoản trừ.
+Ví dụ nợ 500.000₫, con nợ đặt đồ ăn hộ 70.000₫: thêm khoản trừ 70.000₫, nợ còn lại 430.000₫.
+Form cho phép thêm nhiều dòng khác loại cùng lúc, đổi loại khi sửa và xem riêng tổng nợ/tổng trừ trước khi lưu.
+Khoản trừ được sửa đơn giá kể cả khi chọn danh mục có giá mặc định. Trang admin, sổ công khai và hộp chốt đều hiển thị phép tính sau khi trừ.
+Nếu khoản trừ vượt khoản nợ, sổ hiển thị số dư được giữ lại và không yêu cầu chuyển tiền.
+
+Triển khai backend mới trước frontend để API trả đủ `entryKind` và các tổng tách theo loại.
+
 - Entry list: `Table` ở `sm+`, chuyển thành `Stack` ở màn nhỏ — không tràn ngang ở 360px.
 - Drawer: `temporary` (có nút menu) dưới `md`, `permanent` từ `md` trở lên.
 - Nút hành động chính full-width trên điện thoại, `Fab` thêm con nợ ở góc dưới.

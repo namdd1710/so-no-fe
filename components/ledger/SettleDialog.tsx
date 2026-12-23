@@ -12,6 +12,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
 import AmountField from './AmountField';
+import BalanceBreakdown from './BalanceBreakdown';
 import MoneyText from './MoneyText';
 import { DateField } from '@/components/ui/DateField';
 import { apiFetch } from '@/lib/client-api';
@@ -81,7 +82,7 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
   const carried = Math.max(total - received, 0);
   const amountError = overTotal ? `Không được lớn hơn tổng kỳ (${formatVnd(total)}₫)` : undefined;
   const canConfirm =
-    Boolean(preview?.ok) && (!partialAllowed || (Boolean(amountText) && received > 0 && !overTotal));
+    Boolean(preview?.ok) && total >= 0 && (!partialAllowed || (Boolean(amountText) && received > 0 && !overTotal));
 
   async function confirm() {
     if (!preview?.ok || !canConfirm) return;
@@ -154,6 +155,7 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
               </Stack>
             ) : preview?.ok ? (
               <Stack spacing={0.5}>
+                <BalanceBreakdown debt={preview.debtTotal} deduction={preview.deductionTotal} />
                 <Stack direction="row" justifyContent="space-between">
                   <Typography variant="body2" color="text.secondary">
                     Số khoản
@@ -171,7 +173,7 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
                   </Typography>
                 </Stack>
                 <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ pt: 0.5 }}>
-                  <Typography variant="subtitle2">Tổng kỳ</Typography>
+                  <Typography variant="subtitle2">Sau khi trừ</Typography>
                   <MoneyText variant="h6" amount={preview.amount} suffix="₫" />
                 </Stack>
               </Stack>
@@ -198,6 +200,12 @@ export default function SettleDialog({ open, onClose, debtorId, today, watermark
                 </Alert>
               )}
             </Stack>
+          )}
+
+          {preview?.ok && total < 0 && (
+            <Alert severity="success">
+              Kỳ này dư {formatVnd(Math.abs(total))}₫ sau khi trừ. Chọn kỳ có đủ khoản nợ để bù trừ; số dư hiện tại được giữ lại.
+            </Alert>
           )}
 
           {error && <Alert severity="error">{error}</Alert>}

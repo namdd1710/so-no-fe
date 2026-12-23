@@ -26,6 +26,7 @@ import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import DebtorDialog from './DebtorDialog';
+import BalanceBreakdown from '@/components/ledger/BalanceBreakdown';
 import DayEditDialog from '@/components/ledger/DayEditDialog';
 import DayFolderList from '@/components/ledger/DayFolderList';
 import DueDateChip from '@/components/ledger/DueDateChip';
@@ -489,9 +490,9 @@ export default function DebtorDetailClient({ debtorId }: Props) {
             >
               <Box>
                 <Typography variant="caption" color="text.secondary" display="block">
-                  Chưa thanh toán
+                  {totals.unsettled < 0 ? 'Đang dư sau khi trừ' : 'Nợ còn lại'}
                 </Typography>
-                <MoneyText variant="h5" component="p" amount={totals.unsettled} suffix="₫" color="primary" fontWeight={700} />
+                <MoneyText variant="h5" component="p" amount={Math.abs(totals.unsettled)} suffix="₫" color="primary" fontWeight={700} sx={{ color: totals.unsettled < 0 ? 'success.main' : 'primary.main' }} />
                 <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 0.75 }}>
                   <Chip size="small" label={`${totals.unsettledCount} khoản`} />
                   {watermark ? (
@@ -515,13 +516,20 @@ export default function DebtorDetailClient({ debtorId }: Props) {
                 <Button
                   variant="outlined"
                   onClick={() => setSettleOpen(true)}
-                  disabled={totals.settlePreviewCount === 0}
+                  disabled={totals.settlePreviewCount === 0 || totals.settlePreview < 0}
                   sx={{ whiteSpace: 'nowrap' }}
                 >
                   Chốt · {formatVnd(totals.settlePreview)}₫
                 </Button>
               </Stack>
             </Stack>
+
+            <BalanceBreakdown debt={totals.unsettledDebt} deduction={totals.unsettledDeduction} />
+            {totals.unsettled < 0 && (
+              <Alert severity="success">
+                Khoản trừ vượt khoản nợ {formatVnd(Math.abs(totals.unsettled))}₫. Số dư này được giữ lại để trừ vào nợ phát sinh sau.
+              </Alert>
+            )}
 
             <ConfirmationsPanel
               debtorId={debtor.id}
@@ -589,12 +597,14 @@ export default function DebtorDetailClient({ debtorId }: Props) {
                 >
                   {loading && <CircularProgress size={16} />}
                   <Typography variant="body2" color="text.secondary">
-                    Tổng phát sinh {periodLabel(month, from, to)}:
+                    Sau khi trừ · {periodLabel(month, from, to)}:
                   </Typography>
-                  <MoneyText amount={totals.monthTotal} suffix="₫" fontWeight={700} color="primary" sx={{ fontSize: '1.15rem' }} />
+                  <MoneyText amount={totals.monthTotal} suffix="₫" fontWeight={700} color="primary" sx={{ fontSize: '1.15rem', color: totals.monthTotal < 0 ? 'success.main' : 'primary.main' }} />
                 </Stack>
               </Stack>
             </Stack>
+
+            <BalanceBreakdown debt={totals.monthDebt} deduction={totals.monthDeduction} />
 
             {groups.length === 0 ? (
               <Alert severity="info" sx={{ borderRadius: 1 }}>
@@ -804,7 +814,7 @@ export default function DebtorDetailClient({ debtorId }: Props) {
         title="Xoá khoản này?"
         description={
           deleteTarget
-            ? `${deleteTarget.category} · ${formatVnd(deleteTarget.amount)}₫ ngày ${formatDateVn(deleteTarget.date)}. Khoản sẽ bị ẩn khỏi tổng (xoá mềm, vẫn giữ dấu vết).`
+            ? `${deleteTarget.entryKind === 'deduction' ? 'Khoản trừ' : 'Khoản nợ'} · ${deleteTarget.category} · ${formatVnd(Math.abs(deleteTarget.amount))}₫ ngày ${formatDateVn(deleteTarget.date)}. ${deleteTarget.entryKind === 'deduction' ? 'Xoá khoản trừ sẽ làm số nợ tăng lên.' : 'Xoá khoản nợ sẽ làm số nợ giảm xuống.'}`
             : undefined
         }
         confirmLabel="Xoá khoản"

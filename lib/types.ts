@@ -3,6 +3,9 @@
 /** `single` = thêm lẻ một ngày, `range` = sinh ra từ khoảng ngày. */
 export type EntryType = 'single' | 'range';
 
+/** Tính chất giao dịch, độc lập với phạm vi ngày. Số tiền luôn là số dương. */
+export type EntryKind = 'debt' | 'deduction';
+
 export type DebtorSummary = {
   id: string;
   name: string;
@@ -24,8 +27,9 @@ export type EntryJson = {
   id: string;
   date: string;
   category: string;
-  /** Tổng của khoản = unitAmount × quantity. */
+  /** Giá trị dương của khoản = unitAmount × quantity. */
   amount: number;
+  entryKind: EntryKind;
   /** Đơn giá nhập vào (×1). */
   unitAmount: number;
   /** Số lượng (≥ 1). */
@@ -63,16 +67,24 @@ export type SettlementJson = {
 
 export type LedgerTotals = {
   unsettled: number;
+  unsettledDebt: number;
+  unsettledDeduction: number;
   settled: number;
   monthTotal: number;
+  monthDebt: number;
+  monthDeduction: number;
   unsettledCount: number;
   settlePreview: number;
+  settlePreviewDebt: number;
+  settlePreviewDeduction: number;
   settlePreviewCount: number;
 };
 
 export type DayGroup = {
   date: string;
   total: number;
+  debtTotal: number;
+  deductionTotal: number;
   count: number;
   entries: EntryJson[];
 };
@@ -142,6 +154,7 @@ export type PublicEntry = {
   date: string;
   category: string;
   amount: number;
+  entryKind: EntryKind;
   unitAmount: number;
   quantity: number;
   entryType: EntryType;
@@ -157,11 +170,11 @@ export type PublicLedgerResponse = {
   /** Ngày sớm nhất của phần còn nợ — mốc "trả nợ từ ngày" khi chuyển khoản. */
   debtFrom: string | null;
   latestSettlement: { periodEnd: string; amount: number } | null;
-  totals: { unsettled: number; unsettledCount: number; settled: number; monthTotal: number };
+  totals: Pick<LedgerTotals, 'unsettled' | 'unsettledCount' | 'unsettledDebt' | 'unsettledDeduction' | 'settled' | 'monthTotal' | 'monthDebt' | 'monthDeduction'>;
   /** Lời báo đã chuyển khoản của chính con nợ này (kèm phản hồi của chủ nợ). */
   confirmations: ConfirmationJson[];
   entries: PublicEntry[];
-  groups: { date: string; total: number; count: number; entries: PublicEntry[] }[];
+  groups: { date: string; total: number; debtTotal: number; deductionTotal: number; count: number; entries: PublicEntry[] }[];
   settlements: {
     id: string;
     periodStart: string | null;
@@ -184,6 +197,8 @@ export type SettlePreview = {
   periodStart: string | null;
   periodEnd: string;
   amount: number;
+  debtTotal: number;
+  deductionTotal: number;
   entryCount: number;
   dayCount: number;
   code?: string;

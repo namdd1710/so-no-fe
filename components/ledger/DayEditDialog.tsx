@@ -113,7 +113,7 @@ export default function DayEditDialog({ open, onClose, debtorId, date, entries, 
                 onChange={(_event, next: EntryType | null) => {
                   if (next) setMode(next);
                 }}
-                aria-label="Loại khoản"
+                aria-label="Phạm vi ngày"
                 sx={statusToggleGroupSx}
               >
                 <ToggleButton value="single">Một ngày</ToggleButton>
@@ -133,7 +133,7 @@ export default function DayEditDialog({ open, onClose, debtorId, date, entries, 
             </>
           ) : (
             <Typography variant="body2" color="text.secondary">
-              Ngày này có {entries.length} khoản nên chỉ dời được ngày; muốn đổi loại hay số lượng thì sửa từng khoản.
+              Ngày này có {entries.length} khoản nên chỉ dời được ngày; muốn đổi phạm vi ngày hay số lượng thì sửa từng khoản.
             </Typography>
           )}
 

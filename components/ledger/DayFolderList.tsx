@@ -4,18 +4,58 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import RemoveIcon from '@mui/icons-material/Remove';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
+import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import { alpha } from '@mui/material/styles';
 import MoneyText from '@/components/ledger/MoneyText';
 import { dayRowSx, softIconButtonSx } from '@/components/ui/softBlock';
+import { formatDateVn, formatVnd, weekdayVn } from '@/lib/format';
+import type { EntryKind } from '@/lib/types';
+
+function isDeduction(entry: DayFolderEntry): boolean {
+  return entry.entryKind === 'deduction' || (!entry.entryKind && entry.amount < 0);
+}
+
+function EntryKindBadge({ entry }: { entry: DayFolderEntry }) {
+  const deduction = isDeduction(entry);
+  return (
+    <Chip
+      component="span"
+      size="small"
+      icon={deduction ? <RemoveIcon /> : <AddIcon />}
+      label={deduction ? 'Khoản trừ' : 'Khoản nợ'}
+      title={deduction ? 'Khoản trừ — giảm số nợ' : 'Khoản nợ — tăng số nợ'}
+      color={deduction ? 'success' : 'primary'}
+      variant="outlined"
+      sx={{ height: 23, maxWidth: '100%', fontSize: '0.7rem', fontWeight: 600, mt: 0.5 }}
+    />
+  );
+}
+
+function EntryAmount({ entry }: { entry: DayFolderEntry }) {
+  const deduction = isDeduction(entry);
+  return (
+    <Typography
+      component="span"
+      variant="body2"
+      fontWeight={700}
+      color={deduction ? 'success.main' : 'primary.main'}
+      sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
+    >
+      {deduction ? '−' : '+'}{formatVnd(Math.abs(entry.amount))}₫
+    </Typography>
+  );
+}
 
 /**
  * Nhãn ngày của cả folder ngày.
@@ -41,13 +81,14 @@ const numberCellSx = {
   borderColor: 'divider',
   pl: 1.5,
 };
-import { formatDateVn, formatVnd, weekdayVn } from '@/lib/format';
 
 export type DayFolderEntry = {
   id: string;
   category: string;
   /** Tổng = unitAmount × quantity. */
   amount: number;
+  /** Nợ làm tăng số dư; khoản trừ làm giảm số dư, số tiền luôn dương. */
+  entryKind?: EntryKind;
   /** Đơn giá (×1) — có thể thiếu với dữ liệu cũ. */
   unitAmount?: number;
   /** Số lượng — có thể thiếu với dữ liệu cũ (coi như 1). */
@@ -66,6 +107,8 @@ export type DayFolderEntry = {
 export type DayFolderGroup<T extends DayFolderEntry = DayFolderEntry> = {
   date: string;
   total: number;
+  debtTotal?: number;
+  deductionTotal?: number;
   count: number;
   entries: T[];
 };
@@ -172,6 +215,12 @@ export default function DayFolderList<T extends DayFolderEntry = DayFolderEntry>
 
       {groups.map((group) => {
         const isExpanded = Boolean(expanded[group.date]);
+        const debtTotal = group.debtTotal ?? group.entries.reduce(
+          (sum, entry) => sum + (isDeduction(entry) ? 0 : Math.abs(entry.amount)), 0,
+        );
+        const deductionTotal = group.deductionTotal ?? group.entries.reduce(
+          (sum, entry) => sum + (isDeduction(entry) ? Math.abs(entry.amount) : 0), 0,
+        );
         // "Chọn tất cả" riêng của ngày này — chỉ tính các khoản chọn được.
         const groupIds = selection
           ? group.entries.filter((entry) => entry.editable !== false).map((entry) => entry.id)
@@ -219,20 +268,40 @@ export default function DayFolderList<T extends DayFolderEntry = DayFolderEntry>
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 1.5,
+                  flexWrap: 'wrap',
                   pr: 1,
                 },
               }}
             >
-              <Box sx={{ minWidth: 0 }}>
+              <Box sx={{ minWidth: 0, flex: '1 1 160px' }}>
                 <Typography variant="subtitle2" component="span" fontWeight={600}>
                   {groupDateLabel(group)}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
                   {weekdayVn(group.date)} · {group.count} khoản
                 </Typography>
+                <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
+                  <Typography variant="caption" color="primary.main">
+                    Nợ +{formatVnd(debtTotal)}₫
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" aria-hidden="true">·</Typography>
+                  <Typography variant="caption" color="success.main">
+                    Trừ −{formatVnd(deductionTotal)}₫
+                  </Typography>
+                </Stack>
               </Box>
-              <Stack direction="row" alignItems="center" spacing={0.5}>
-                <MoneyText amount={group.total} suffix="₫" fontWeight={700} color="primary" />
+              <Stack direction="row" alignItems="center" spacing={0.5} sx={{ ml: 'auto', flexShrink: 0 }}>
+                <Box sx={{ textAlign: 'right' }}>
+                  <Typography variant="caption" color="text.secondary" display="block">
+                    Sau khấu trừ
+                  </Typography>
+                  <MoneyText
+                    amount={group.total}
+                    suffix="₫"
+                    fontWeight={700}
+                    sx={{ color: group.total < 0 ? 'success.main' : 'primary.main' }}
+                  />
+                </Box>
                 {onEditDay && (
                   <Tooltip title={`Sửa ngày ${formatDateVn(group.date)}`}>
                     <IconButton
@@ -295,7 +364,7 @@ export default function DayFolderList<T extends DayFolderEntry = DayFolderEntry>
                   />
                 )}
                 <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                  Danh mục
+                  Loại / Danh mục
                 </Typography>
                 <Typography variant="caption" color="text.secondary" fontWeight={600}>
                   Ghi chú
@@ -312,7 +381,7 @@ export default function DayFolderList<T extends DayFolderEntry = DayFolderEntry>
                 </Box>
                 <Box sx={{ ...numberCellSx, justifyContent: 'flex-end' }}>
                   <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                    Tổng
+                    Tăng / Giảm nợ
                   </Typography>
                 </Box>
                 {hasActions && <Box />}
@@ -331,6 +400,12 @@ export default function DayFolderList<T extends DayFolderEntry = DayFolderEntry>
                       py: 1.25,
                       borderTop: 1,
                       borderColor: 'divider',
+                      borderLeft: 3,
+                      borderLeftColor: isDeduction(entry) ? 'success.main' : 'primary.main',
+                      bgcolor: (theme) => alpha(
+                        isDeduction(entry) ? theme.palette.success.main : theme.palette.primary.main,
+                        0.045,
+                      ),
                       ...(index === 0 ? { borderTopColor: 'transparent' } : null),
                     }}
                   >
@@ -348,6 +423,7 @@ export default function DayFolderList<T extends DayFolderEntry = DayFolderEntry>
                       <Typography variant="body2" fontWeight={500} sx={{ wordBreak: 'break-word' }}>
                         {entry.category}
                       </Typography>
+                      <EntryKindBadge entry={entry} />
                     </Box>
                     <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
                       {entry.note || '—'}
@@ -359,14 +435,14 @@ export default function DayFolderList<T extends DayFolderEntry = DayFolderEntry>
                     </Box>
                     <Box sx={{ ...numberCellSx, justifyContent: 'flex-end' }}>
                       <MoneyText
-                        amount={entry.unitAmount ?? entry.amount}
+                        amount={Math.abs(entry.unitAmount ?? entry.amount)}
                         suffix="₫"
                         color="text.secondary"
                         sx={{ fontVariantNumeric: 'tabular-nums' }}
                       />
                     </Box>
                     <Box sx={{ ...numberCellSx, justifyContent: 'flex-end' }}>
-                      <MoneyText amount={entry.amount} suffix="₫" fontWeight={600} />
+                      <EntryAmount entry={entry} />
                     </Box>
                     {hasActions && (
                       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>{renderActions?.(entry)}</Box>
@@ -384,6 +460,12 @@ export default function DayFolderList<T extends DayFolderEntry = DayFolderEntry>
                       py: 1.25,
                       borderTop: index === 0 ? 0 : 1,
                       borderColor: 'divider',
+                      borderLeft: 3,
+                      borderLeftColor: isDeduction(entry) ? 'success.main' : 'primary.main',
+                      bgcolor: (theme) => alpha(
+                        isDeduction(entry) ? theme.palette.success.main : theme.palette.primary.main,
+                        0.045,
+                      ),
                     }}
                   >
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1.5}>
@@ -401,17 +483,18 @@ export default function DayFolderList<T extends DayFolderEntry = DayFolderEntry>
                         <Typography variant="body2" fontWeight={500} sx={{ wordBreak: 'break-word' }}>
                           {entry.category}
                         </Typography>
+                        <EntryKindBadge entry={entry} />
                         {entry.note ? (
-                          <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
+                          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5, wordBreak: 'break-word' }}>
                             {entry.note}
                           </Typography>
                         ) : null}
                       </Box>
                       <Box sx={{ textAlign: 'right' }}>
-                        <MoneyText amount={entry.amount} suffix="₫" fontWeight={600} display="block" />
+                        <EntryAmount entry={entry} />
                         {(entry.quantity ?? 1) > 1 && (
                           <Typography variant="caption" color="text.secondary" display="block">
-                            {entry.quantity} × {formatVnd(entry.unitAmount ?? entry.amount)}₫
+                            {entry.quantity} × {formatVnd(Math.abs(entry.unitAmount ?? entry.amount))}₫
                           </Typography>
                         )}
                       </Box>

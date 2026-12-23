@@ -14,6 +14,7 @@ import Typography from '@mui/material/Typography';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import DayFolderList from '@/components/ledger/DayFolderList';
+import BalanceBreakdown from '@/components/ledger/BalanceBreakdown';
 import MoneyText from '@/components/ledger/MoneyText';
 import FakePayButton from '@/components/public/FakePayButton';
 import MonthFilter from '@/components/public/MonthFilter';
@@ -132,7 +133,8 @@ export default function PublicLedgerClient({ code }: Props) {
     );
   }
 
-  const hasDebt = data.totals.unsettled !== 0;
+  const hasDebt = data.totals.unsettled > 0;
+  const hasCredit = data.totals.unsettled < 0;
   const periodLabel = month ? formatMonthVn(month) : 'tất cả';
 
   return (
@@ -161,9 +163,9 @@ export default function PublicLedgerClient({ code }: Props) {
 
               <Box sx={{ bgcolor: 'rgba(21, 101, 192, 0.06)', borderRadius: 1, px: 2, py: 1.75 }}>
                 <Typography variant="overline" color="text.secondary">
-                  {hasDebt ? 'Còn nợ' : 'Đã thanh toán đủ'}
+                  {hasCredit ? 'Đang dư sau khi trừ' : hasDebt ? 'Nợ còn lại' : 'Không còn nợ'}
                 </Typography>
-                <MoneyText variant="h4" component="p" amount={data.totals.unsettled} suffix="₫" />
+                <MoneyText variant="h4" component="p" amount={Math.abs(data.totals.unsettled)} suffix="₫" sx={{ color: hasCredit ? 'success.main' : 'primary.main' }} />
                 <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ mt: 1 }}>
                   <Chip size="small" label={`${data.totals.unsettledCount} khoản chưa thanh toán`} />
                   {data.watermark && (
@@ -176,6 +178,8 @@ export default function PublicLedgerClient({ code }: Props) {
                   )}
                 </Stack>
               </Box>
+
+              <BalanceBreakdown debt={data.totals.unsettledDebt} deduction={data.totals.unsettledDeduction} />
 
               {hasDebt ? (
                 <>
@@ -197,7 +201,9 @@ export default function PublicLedgerClient({ code }: Props) {
                 </>
               ) : (
                 <Typography variant="body2" color="text.secondary">
-                  Hiện không có khoản nào chưa thanh toán.
+                  {hasCredit
+                    ? 'Khoản trừ vượt khoản nợ. Số dư được giữ lại để trừ vào nợ phát sinh sau.'
+                    : 'Hiện không còn số nợ cần thanh toán.'}
                   {data.watermark ? ` Sổ đã được chốt đến ${formatDateVn(data.watermark)}.` : ''}
                 </Typography>
               )}
@@ -216,10 +222,11 @@ export default function PublicLedgerClient({ code }: Props) {
                   spacing={1}
                 >
                   <Typography variant="body2" color="text.secondary">
-                    Tổng phát sinh {periodLabel}
+                    Sau khi trừ · {periodLabel}
                   </Typography>
-                  <MoneyText amount={data.totals.monthTotal} suffix="₫" fontWeight={700} color="primary" />
+                  <MoneyText amount={data.totals.monthTotal} suffix="₫" fontWeight={700} color="primary" sx={{ color: data.totals.monthTotal < 0 ? 'success.main' : 'primary.main' }} />
                 </Stack>
+                <BalanceBreakdown debt={data.totals.monthDebt} deduction={data.totals.monthDeduction} />
               </Stack>
 
               {/* ---------- Khoản theo ngày (folder list) ---------- */}
